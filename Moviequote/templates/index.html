@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="A local, beginner-friendly movie dialogue next-word predictor built with n-gram models.">
+  <title>MovieQuote — Dialogue prediction</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <script src="{{ url_for('static', filename='script.js') }}" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/">MovieQuote<span>.</span></a>
+    <a class="nav-link" href="#about">How it works</a>
+  </header>
+  <main>
+    <section class="hero">
+      <p class="eyebrow">A LITTLE LANGUAGE MODEL</p>
+      <h1>Every story has<br><em>a next line.</em></h1>
+      <p class="intro">Enter a line of original dialogue. Compare unigram, bigram, and trigram predictions, then let the trigram model continue the scene.</p>
+    </section>
+
+    <section class="workspace" aria-label="Dialogue prediction">
+      <form class="composer card" method="post">
+        <p class="eyebrow">YOUR OPENING LINE</p>
+        <label for="prompt">Give the story a beginning</label>
+        <textarea id="prompt" name="prompt" maxlength="500" required placeholder="The night was quieter than it should have been...">{{ prompt }}</textarea>
+        <div class="field-meta">
+          <span>Try a sample or write your own</span>
+          <span id="character-count">0 / 500</span>
+        </div>
+        <div class="samples" aria-label="Sample dialogue">
+          {% for sample in samples %}
+          <button type="button" class="sample-chip" data-prompt="{{ sample }}">{{ sample }}</button>
+          {% endfor %}
+        </div>
+        <button class="submit-button" type="submit">Predict the next line <span>↗</span></button>
+        {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+      </form>
+
+      <section class="result card" aria-live="polite">
+        <p class="eyebrow">THE SCENE CONTINUES</p>
+        {% if result %}
+        <blockquote>{{ prompt }} <span>{{ result }}</span></blockquote>
+        <button class="copy-button" type="button" data-copy="{{ prompt }} {{ result }}">Copy dialogue</button>
+        {% else %}
+        <div class="empty">
+          <span class="spark">✳</span>
+          <p>Your next line is waiting.</p>
+          <span>Enter an opening line and let the model improvise.</span>
+        </div>
+        {% endif %}
+
+        {% if comparison %}
+        <div class="comparison">
+          <h2>Next-word model comparison</h2>
+          <p class="subtext">Probabilities are observed counts divided by all next-word counts for that context.</p>
+          <div class="comparison-grid">
+            {% for model in comparison %}
+            <article class="model-card">
+              <h3>{{ model.label }}</h3>
+              <p class="context">Context: {{ model.context }}</p>
+              {% if model.predictions %}
+              <ol>
+                {% for item in model.predictions %}
+                <li><span>{{ item.word }}</span><span>{{ "%.1f"|format(item.probability * 100) }}%</span></li>
+                {% endfor %}
+              </ol>
+              {% else %}
+              <p class="context">No matching context in the dataset.</p>
+              {% endif %}
+            </article>
+            {% endfor %}
+          </div>
+        </div>
+        {% endif %}
+      </section>
+    </section>
+
+    <section class="insights" id="about">
+      <div class="section-heading">
+        <div><p class="eyebrow">THE DATASET</p><h2>Small corpus, visible patterns.</h2></div>
+        <p class="subtext">Original movie-style dialogue, stored in <code>dataset/dialogues.csv</code>.</p>
+      </div>
+      <div class="stats">
+        <div><strong>{{ dialogue_count }}</strong><span>dialogue lines</span></div>
+        <div><strong>{{ token_count }}</strong><span>tokens</span></div>
+        <div><strong>{{ vocabulary_size }}</strong><span>unique tokens</span></div>
+      </div>
+      <div class="frequency card">
+        <h3>Most frequent words</h3>
+        <div class="frequency-list">
+          {% for word, count in most_common %}
+          <div class="frequency-row">
+            <span>{{ word }}</span><span class="bar"><i style="width: {{ (count / most_common[0][1] * 100)|round }}%"></i></span><span>{{ count }}</span>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+      <div class="explanation">
+        <h2>How the model works</h2>
+        <p><strong>Preprocessing:</strong> Python tokenizes text into lowercase words and punctuation.</p>
+        <p><strong>Unigram:</strong> predicts from overall word frequency. <strong>Bigram:</strong> uses the previous token. <strong>Trigram:</strong> uses the previous two tokens, backing off to shorter context if needed.</p>
+        <p><strong>Probability:</strong> a word's count after the given context divided by all observed next-word counts for that context. The app uses locally implemented Python algorithms—no external AI API.</p>
+      </div>
+    </section>
+  </main>
+  <footer><span>MovieQuote — a mini project for learning language models</span><span>Made with Python + Flask</span></footer>
+  <div class="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
